@@ -1,0 +1,115 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using System.ComponentModel.DataAnnotations
+@using EventEaseApp.Services
+@page "/events/register/{EventId:int}"
+@using Microsoft.AspNetCore.Components
+@inject EventEaseApp.Services.SessionService SessionService
+@inject EventEaseApp.Services.EventService EventService
+@inject NavigationManager NavigationManager
+
+<h2>Register for Event</h2>
+
+@if (!SessionService.IsUserLoggedIn())
+{
+    <div class="alert alert-warning" role="alert">
+        <h4 class="alert-heading">Login Required</h4>
+        <p>You must be logged in to register for events.</p>
+        <NavLink class="btn btn-warning" href="/login">Go to Login</NavLink>
+    </div>
+}
+else if (Event != null)
+{
+    <div>
+        <h3>@Event.Name</h3>
+        <p><strong>Date:</strong> @Event.Date.ToShortDateString()</p>
+        <p><strong>Location:</strong> @Event.Location</p>
+        
+        @if (isAlreadyRegistered)
+        {
+            <div class="alert alert-info mt-3">
+                <p><strong>Already Registered!</strong> You have already registered for this event.</p>
+                <NavLink class="btn btn-primary" href="/registered-events">View Your Registrations</NavLink>
+            </div>
+        }
+        else
+        {
+            <EditForm Model="registration" OnValidSubmit="HandleValidSubmit">
+                <DataAnnotationsValidator />
+                <div class="mb-3">
+                    <label class="form-label">Name</label>
+                    <InputText @bind-Value="registration.Name" class="form-control" placeholder="Your Name" />
+                    <ValidationMessage For="@(() => registration.Name)" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Email</label>
+                    <InputText @bind-Value="registration.Email" class="form-control" placeholder="Your Email" />
+                    <ValidationMessage For="@(() => registration.Email)" />
+                </div>
+                <button type="submit" class="btn btn-success me-2">Register</button>
+                <NavLink class="btn btn-secondary" href="/">Back</NavLink>
+            </EditForm>
+            @if (isRegistered)
+            {
+                <div class="alert alert-success mt-2">
+                    <p>Registration successful! Redirecting to your registered events...</p>
+                </div>
+            }
+        }
+    </div>
+}
+else
+{
+    <p>Event not found.</p>
+}
+
+@code {
+    [Parameter]
+    public int EventId { get; set; }
+
+    public class RegistrationModel
+    {
+        [Required(ErrorMessage = "Name is required")]
+        public string Name { get; set; }
+
+        [Required(ErrorMessage = "Email is required")]
+        [EmailAddress(ErrorMessage = "Invalid email address")]
+        public string Email { get; set; }
+    }
+
+    private EventService.EventModel Event;
+    private RegistrationModel registration = new RegistrationModel();
+    private bool isRegistered = false;
+    private bool isAlreadyRegistered = false;
+    private EventEaseApp.Services.SessionService.UserSession? userSession;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Event = EventService.GetEvent(EventId);
+        
+        // Wait for session to initialize
+        await Task.Delay(100);
+        userSession = SessionService.GetCurrentSession();
+        
+        // Auto-populate form from logged-in user session
+        if (SessionService.IsUserLoggedIn() && userSession != null)
+        {
+            registration.Name = userSession.UserName ?? "";
+            registration.Email = userSession.Email ?? "";
+            
+            // Check if already registered for this event
+            if (SessionService.GetAttendance(EventId) != null)
+            {
+                isAlreadyRegistered = true;
+            }
+        }
+    }
+
+    private void HandleValidSubmit()
+    {
+        isRegistered = true;
+        SessionService.MarkAttendance(EventId, false);
+        
+        // Navigate to registered events after a brief delay
+        Task.Delay(1500).ContinueWith(_ => NavigationManager.NavigateTo("/registered-events"));
+    }
+}

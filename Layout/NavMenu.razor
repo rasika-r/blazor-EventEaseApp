@@ -1,0 +1,151 @@
+﻿@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.AspNetCore.Components
+@using EventEaseApp.Services
+@inject EventService EventService
+@inject SessionService SessionService
+@implements IAsyncDisposable
+
+<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="">EventEaseApp</a>
+        <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+    </div>
+</div>
+
+<div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
+    <nav class="flex-column">
+        <!-- Session Info -->
+        @if (SessionService.IsUserLoggedIn())
+        {
+            <div class="nav-item px-3 mb-3 pt-2 border-bottom">
+                <div class="small text-muted">Logged In</div>
+                <div class="small"><strong>@(userSession?.UserName ?? "User")</strong></div>
+                <div class="small text-muted">@(userSession?.Email ?? "")</div>
+                <button class="btn btn-sm btn-outline-danger mt-2 w-100" @onclick="HandleLogout">Logout</button>
+            </div>
+        }
+        else
+        {
+            <div class="nav-item px-3 mb-3 pt-2 border-bottom">
+                <NavLink class="btn btn-sm btn-primary w-100" href="/login">Login</NavLink>
+            </div>
+        }
+
+        <!-- Navigation Items -->
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="/">
+                <span class="bi bi-house-door-fill" aria-hidden="true"></span> Browse Events
+            </NavLink>
+        </div>
+        @if (SessionService.IsUserLoggedIn())
+        {
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="/events/create">
+                    <span class="bi bi-plus-circle-fill" aria-hidden="true"></span> Create Event
+                </NavLink>
+            </div>
+        }
+
+        <!-- Registered Events Section -->
+        <div class="nav-item px-3 mt-3">
+            @if (userSession != null)
+            {
+                <NavLink class="nav-link" href="/registered-events">
+                    <span class="bi bi-calendar-check-fill" aria-hidden="true"></span> 
+                    My Registered Events 
+                    @if (registeredEvents.Count > 0)
+                    {
+                        <span class="badge bg-primary ms-2">@registeredEvents.Count</span>
+                    }
+                </NavLink>
+            }
+            else
+            {
+                <div class="small text-muted">
+                    <span class="bi bi-calendar-check-fill" aria-hidden="true"></span> 
+                    Login to view registered events
+                </div>
+            }
+        </div>
+    </nav>
+</div>
+
+@code {
+    private bool collapseNavMenu = true;
+    private SessionService.UserSession? userSession;
+    private List<EventService.EventModel> registeredEvents = new();
+
+    private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Wait a moment for App.razor to initialize the session
+        await Task.Delay(100);
+        userSession = SessionService.GetCurrentSession();
+        UpdateRegisteredEvents();
+        
+        // Subscribe to both attendance changes and session changes
+        SessionService.OnAttendanceChanged += OnAttendanceChangedHandler;
+        SessionService.OnSessionChanged += OnSessionChangedHandler;
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            userSession = SessionService.GetCurrentSession();
+            UpdateRegisteredEvents();
+            StateHasChanged();
+        }
+    }
+
+    private void UpdateRegisteredEvents()
+    {
+        if (userSession != null)
+        {
+            var allEvents = EventService.GetEvents();
+            registeredEvents = allEvents
+                .Where(e => userSession.Attendance.ContainsKey(e.Id))
+                .OrderBy(e => e.Date)
+                .ToList();
+        }
+    }
+
+    private void ToggleNavMenu()
+    {
+        collapseNavMenu = !collapseNavMenu;
+    }
+
+    private void OnAttendanceChangedHandler()
+    {
+        // Called when attendance changes, update registered events
+        UpdateRegisteredEvents();
+        StateHasChanged();
+    }
+
+    private void OnSessionChangedHandler()
+    {
+        // Called when session changes (login/logout), refresh the session and registered events
+        userSession = SessionService.GetCurrentSession();
+        UpdateRegisteredEvents();
+        StateHasChanged();
+    }
+
+    private void HandleLogout()
+    {
+        SessionService.Logout();
+        userSession = null;
+        registeredEvents.Clear();
+        StateHasChanged();
+    }
+
+    ValueTask IAsyncDisposable.DisposeAsync()
+    {
+        // Unsubscribe from events when component is disposed
+        SessionService.OnAttendanceChanged -= OnAttendanceChangedHandler;
+        SessionService.OnSessionChanged -= OnSessionChangedHandler;
+        return ValueTask.CompletedTask;
+    }
+}

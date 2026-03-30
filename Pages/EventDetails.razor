@@ -1,0 +1,63 @@
+@page "/events/details/{EventId:int}"
+@using Microsoft.AspNetCore.Components
+@using EventEaseApp.Services
+@inject EventService EventService
+@inject SessionService SessionService
+@inject NavigationManager NavigationManager
+
+<h2>Event Details</h2>
+
+@if (Event != null)
+{
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card mb-4">
+                <div class="card-body">
+                    <h3 class="card-title">@Event.Name</h3>
+                    <p class="card-text"><strong>Date:</strong> @Event.Date.ToShortDateString()</p>
+                    <p class="card-text"><strong>Location:</strong> @Event.Location</p>
+                    
+                    @if (SessionService.IsUserLoggedIn())
+                    {
+                        <NavLink class="btn btn-primary me-2" href="@($"/events/register/{Event.Id}")">Register for Event</NavLink>
+                    }
+                    else
+                    {
+                        <button class="btn btn-primary me-2" disabled title="Login required">Login to Register</button>
+                        <NavLink class="btn btn-warning" href="/login">Login</NavLink>
+                    }
+                    <NavLink class="btn btn-secondary" href="/">Back</NavLink>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">Event Creator</h5>
+                </div>
+                <div class="card-body">
+                    <p class="mb-1"><strong>Name:</strong> @(string.IsNullOrWhiteSpace(Event.CreatedBy) ? "Unknown" : Event.CreatedBy)</p>
+                    <p class="mb-1"><strong>Email:</strong> @(string.IsNullOrWhiteSpace(Event.CreatorEmail) ? "N/A" : Event.CreatorEmail)</p>
+                    <p class="mb-0"><strong>Created:</strong> @Event.CreatedAt.ToString("g")</p>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <p>Event not found.</p>
+}
+
+@code {
+    [Parameter]
+    public int EventId { get; set; }
+
+    private EventService.EventModel Event;
+
+    protected override void OnInitialized()
+    {
+        Event = EventService.GetEvent(EventId);
+    }
+}

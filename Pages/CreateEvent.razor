@@ -1,0 +1,83 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Routing
+@using System.ComponentModel.DataAnnotations
+@using EventEaseApp.Services
+@page "/events/create"
+@inject EventEaseApp.Services.EventService EventService
+@inject EventEaseApp.Services.SessionService SessionService
+@inject NavigationManager Navigation
+
+@if (!isLoggedIn)
+{
+    <div class="alert alert-warning">
+        <p>You must be logged in to create events.</p>
+        <NavLink href="/login" class="btn btn-primary">Go to Login</NavLink>
+    </div>
+}
+else
+{
+    <h2>Create New Event</h2>
+
+    <EditForm Model="newEvent" OnValidSubmit="HandleValidSubmit">
+        <DataAnnotationsValidator />
+        <div class="mb-3">
+            <label>Name</label>
+            <InputText class="form-control" @bind-Value="newEvent.Name" />
+            <ValidationMessage For="@(() => newEvent.Name)" />
+        </div>
+        <div class="mb-3">
+            <label>Date</label>
+            <InputDate class="form-control" @bind-Value="newEvent.Date" />
+            <ValidationMessage For="@(() => newEvent.Date)" />
+        </div>
+        <div class="mb-3">
+            <label>Location</label>
+            <InputText class="form-control" @bind-Value="newEvent.Location" />
+            <ValidationMessage For="@(() => newEvent.Location)" />
+        </div>
+        <button type="submit" class="btn btn-success me-2">Create Event</button>
+        <NavLink class="btn btn-secondary" href="/">Back</NavLink>
+    </EditForm>
+}
+
+@code {
+    public class EventModel
+    {
+        public int Id { get; set; }
+        [Required(ErrorMessage = "Name is required")]
+        public string Name { get; set; }
+        [Required(ErrorMessage = "Date is required")]
+        public DateTime Date { get; set; } = DateTime.Today;
+        [Required(ErrorMessage = "Location is required")]
+        public string Location { get; set; }
+    }
+
+    private EventModel newEvent = new EventModel();
+    private bool isLoggedIn = false;
+    private SessionService.UserSession? userSession;
+
+    protected override void OnInitialized()
+    {
+        isLoggedIn = SessionService.IsUserLoggedIn();
+        if (isLoggedIn)
+        {
+            userSession = SessionService.GetCurrentSession();
+        }
+    }
+
+    private void HandleValidSubmit()
+    {
+        if (isLoggedIn && userSession != null)
+        {
+            // Add to service with creator information
+            EventService.AddEvent(new EventEaseApp.Services.EventService.EventModel {
+                Name = newEvent.Name,
+                Date = newEvent.Date,
+                Location = newEvent.Location,
+                CreatedBy = userSession.UserName,
+                CreatorEmail = userSession.Email
+            });
+            Navigation.NavigateTo("/");
+        }
+    }
+}

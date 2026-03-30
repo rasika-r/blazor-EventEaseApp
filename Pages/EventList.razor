@@ -1,0 +1,47 @@
+
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Routing
+
+@using Microsoft.AspNetCore.Components.Forms
+@page "/"
+@using EventEaseApp.Services
+@inject EventService EventService
+
+
+
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fw-bold">Events</h2>
+        <NavLink class="btn btn-success" href="/events/create"><i class="bi bi-plus-lg"></i> Create Event</NavLink>
+    </div>
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <input class="form-control" placeholder="Search events..." @bind="searchTerm" @bind:event="oninput" />
+        </div>
+    </div>
+    <div class="row g-4">
+        @foreach (var evt in FilteredEvents)
+        {
+            <div class="col-md-6 col-lg-4">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <h5 class="card-title">@evt.Name</h5>
+                        <p class="card-text mb-1"><strong>Date:</strong> @evt.Date.ToShortDateString()</p>
+                        <p class="card-text mb-2"><strong>Location:</strong> @evt.Location</p>
+                        <NavLink class="btn btn-primary btn-sm w-100" href="@($"/events/details/{evt.Id}")">Details</NavLink>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+
+@code {
+    private string searchTerm = string.Empty;
+    private IEnumerable<EventService.EventModel> FilteredEvents =>
+        string.IsNullOrWhiteSpace(searchTerm)
+            ? EventService.GetEvents()
+            : EventService.GetEvents().Where(e => (e.Name?.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ?? false)
+                || (e.Location?.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ?? false));
+}

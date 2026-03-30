@@ -1,0 +1,18 @@
+@* EventCard.razor: Displays event name, date, and location. *@
+
+<div class="event-card">
+    <h3>@EventName</h3>
+    <p><strong>Date:</strong> @EventDate.ToShortDateString()</p>
+    <p><strong>Location:</strong> @Location</p>
+</div>
+
+@code {
+    [Parameter]
+    public string EventName { get; set; }
+
+    [Parameter]
+    public DateTime EventDate { get; set; }
+
+    [Parameter]
+    public string Location { get; set; }
+}
